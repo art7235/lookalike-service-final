@@ -1,0 +1,56 @@
+stages:
+  validate:
+    cmd: python app/ml/validate_stage.py
+    deps:
+      - app/ml/validation.py
+      - data/processed
+    params:
+      - validation.min_rows
+      - validation.required_tables
+    outs:
+      - reports/validation_report.json
+    metrics:
+      - reports/validation_metrics.json:
+          cache: false
+
+  featurize:
+    cmd: python app/ml/features_stage.py
+    deps:
+      - app/ml/features.py
+      - data/processed
+      - reports/validation_report.json
+    params:
+      - features.cols
+    outs:
+      - data/features/features.csv
+
+  train:
+    cmd: python app/ml/train_stage.py
+    deps:
+      - app/ml/model.py
+      - data/features/features.csv
+    params:
+      - train.n_estimators
+      - train.learning_rate
+      - train.num_leaves
+      - train.max_depth
+      - train.scale_pos_weight_max
+    outs:
+      - models/lookalike_model.pkl
+      - models/user_features.pkl
+    metrics:
+      - reports/train_metrics.json:
+          cache: false
+
+  drift:
+    cmd: python app/ml/drift_stage.py
+    deps:
+      - app/ml/drift.py
+      - data/features/features.csv
+      - models/user_features.pkl
+    params:
+      - drift.threshold
+      - drift.ks_threshold
+    metrics:
+      - reports/drift_report.json:
+          cache: false
